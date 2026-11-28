@@ -1,0 +1,59 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\begin{document}
+
+\noindent\textbf{ECE 759 --- Assignment 6} \hfill Pranav Mehrotra \\
+
+\vspace{1.5em}
+
+\noindent\textbf{GitHub Link:} \url{https://github.com/pmehrotra3/repo759/HW06}
+
+\vspace{1.5em}
+\noindent\textbf{Task 1.}\\
+
+\begin{enumerate}
+  \item[a)] \texttt{matmul.cu} present in \texttt{HW06} folder. Each thread computes one element of $C$: its 1D global index gives the row (\texttt{idx / n}) and column (\texttt{idx \% n}), and it loops over $k$ to compute $\sum_k A[\text{row}][k] \cdot B[k][\text{col}]$.
+  \item[b)] \texttt{task1.cu} present in \texttt{HW06} folder. Sample output on Euler (\texttt{./task1 1024 256}): last element $-3.285961$, time $2.84$ ms.
+  \item[c)] Time taken by \texttt{matmul} versus $n = 2^{5}, \dots, 2^{14}$ with 1024 and 256 threads per block (\texttt{task1.pdf}):
+  \begin{center}
+    \includegraphics[width=0.7\textwidth]{task1.pdf}
+  \end{center}
+  \begin{itemize}
+    \item \textbf{Small $n$:} the time is almost flat, since the fixed kernel start-up cost hides the small amount of work.
+    \item \textbf{Large $n$:} the time grows about $8\times$ each time $n$ doubles, because matrix multiplication does $n^3$ work (e.g.\ $2.5$ s at $n = 2^{13}$ and $22$ s at $n = 2^{14}$).
+    \item \textbf{1024 vs.\ 256 threads per block:} the curves are almost the same, since both block sizes are multiples of 32 and fill every warp completely. The last 256 point ($37$ s) is higher, most likely because the node was busy during that run.
+  \end{itemize}
+  \item[d)] \emph{(Optional)} Comparison with the sequential CPU code from HW02 (\texttt{task1\_cpu.pdf}). HW02 measured the CPU only at $n = 1024$ (squares); the dashed lines are estimates that assume time grows as $n^3$, i.e.\ time $= t_{1024} \times (n/1024)^3$.
+  \begin{center}
+    \includegraphics[width=0.7\textwidth]{task1_cpu.pdf}
+  \end{center}
+  At $n = 1024$ the GPU takes about $2.5$ ms, versus $6326$ ms for \texttt{mmul1} and $126$ ms for \texttt{mmul2} on the CPU, so the GPU is about $2500\times$ and $50\times$ faster. Both grow as $n^3$ (same slope), but the GPU runs thousands of threads at once, one per element of $C$, while the CPU computes one element after another.
+\end{enumerate}
+
+\newpage
+\noindent\textbf{Task 2.}\\
+
+\begin{enumerate}
+  \item[a)] \texttt{stencil.cu} present in \texttt{HW06} folder. Shared memory is allocated dynamically and holds the whole mask, the block's image elements plus $R$ extra elements on each side, and the block's output before it is written back. Image elements outside $[0, n-1]$ are set to 1.
+  \item[b)] \texttt{task2.cu} present in \texttt{HW06} folder. Sample output on Euler (\texttt{./task2 1048576 128 1024}): last element $-2.801889$, time $0.32$ ms.
+  \item[c)] Time taken by \texttt{stencil} versus $n = 2^{10}, \dots, 2^{29}$ with $R = 128$ and 1024 and 512 threads per block (\texttt{task2.pdf}):
+  \begin{center}
+    \includegraphics[width=0.7\textwidth]{task2.pdf}
+  \end{center}
+  \begin{itemize}
+    \item \textbf{Small $n$:} the time is flat, since the fixed kernel start-up cost hides the small amount of work.
+    \item \textbf{Large $n$:} the time doubles each time $n$ doubles, because each output element does the same fixed amount of work ($2R+1$ multiplications).
+    \item \textbf{1024 vs.\ 512 threads per block:} 512 is a little faster (e.g.\ $151$ vs.\ $160$ ms at $n = 2^{29}$). On Euler's NVIDIA RTX 4000 Ada GPU, an SM holds at most 1536 threads, so only one 1024-thread block fits (a third of the SM stays empty), but three 512-thread blocks fit (the SM is full), and while one waits at \texttt{\_\_syncthreads()} the others keep working.
+  \end{itemize}
+  \item[d)] \emph{(Optional)} Comparison with the sequential 2D \texttt{convolve} from HW02 (\texttt{task2\_cpu.pdf}). HW02 measured the CPU once, for a $1024 \times 1024$ image ($2^{20}$ outputs) with a $3 \times 3$ mask (square); the dashed line is an estimate that assumes time grows in proportion to the number of outputs, since each output does a fixed amount of work; this is the same slope as the GPU curve, i.e.\ time $= 13.9 \text{ ms} \times n / 2^{20}$.
+  \begin{center}
+    \includegraphics[width=0.7\textwidth]{task2_cpu.pdf}
+  \end{center}
+  For $2^{20}$ outputs the CPU took $13.9$ ms, while the GPU took about $0.27$ ms, about $50\times$ faster, even though each GPU output uses $2R+1 = 257$ multiplications (mask of 257 values) and each CPU output only 9 ($3 \times 3$ mask). This is because the GPU computes thousands of outputs at once, one per thread, while the CPU computes one after another.
+\end{enumerate}
+
+\end{document}
