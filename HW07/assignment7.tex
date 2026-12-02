@@ -16,7 +16,7 @@
 \noindent\textbf{Task 1.}\\
 
 \begin{enumerate}
-  \item[a)] \texttt{matmul.cu} and \texttt{task1.cu} present in \texttt{HW07} folder. The kernel is the tiled matrix multiplication from class: each block owns one \texttt{block\_dim} $\times$ \texttt{block\_dim} tile of $C$, loads matching tiles of $A$ and $B$ into shared memory one at a time, and each thread accumulates its dot product from shared memory. Tiles that hang past the edge of the matrix are padded with zeros, so any $n$ works. One template kernel serves \texttt{int}, \texttt{float} and \texttt{double}. Sample output on Euler (\texttt{./task1 1000 32}): \texttt{25}, \texttt{-1193}, \texttt{2.25}; \texttt{-2.700883}, \texttt{7.413877}, \texttt{2.25}; \texttt{0.789519}, \texttt{-5.795555}, \texttt{7.97}.
+  \item[a)] \texttt{matmul.cu} and \texttt{task1.cu} present in \texttt{HW07} folder. Tiled matrix multiplication from class: each block computes one tile of $C$ from tiles of $A$ and $B$ held in shared memory, with zero padding at the edges so any $n$ works. Sample output on Euler (\texttt{./task1 1000 32}): \texttt{25}, \texttt{-1193}, \texttt{2.25}; \texttt{-2.700883}, \texttt{7.413877}, \texttt{2.25}; \texttt{0.789519}, \texttt{-5.795555}, \texttt{7.97}.
   \item[b)] Time taken by \texttt{matmul\_1/2/3} versus $n = 2^{5}, \dots, 2^{14}$ with \texttt{block\_dim} $= 32$ (\texttt{task1.pdf}):
   \begin{center}
     \includegraphics[width=0.7\textwidth]{task1.pdf}
@@ -30,10 +30,10 @@
     32 & 7925  & 8007  & 22838 \\
   \end{tabular}
   \end{center}
-  A bigger tile means each value loaded from global memory is reused by more threads (32 instead of 8), so there are fewer slow global loads per multiplication. A $32 \times 32$ block is also 1024 threads, so it fills 32 full warps.
+  A bigger tile means each value loaded from global memory is reused by more threads (32 instead of 8), so far fewer slow global loads, and fewer tile rounds with their \texttt{\_\_syncthreads()} waits.
   \item[d)] Yes. \texttt{int} and \texttt{float} take about the same time ($7.9$ s and $8.0$ s at $n = 2^{14}$), while \texttt{double} takes about $2.9\times$ longer ($22.8$ s). \texttt{int} and \texttt{float} are both 4 bytes, so they move the same amount of data and both have full-speed arithmetic units. \texttt{double} is 8 bytes, so every load and every tile moves twice as many bytes, and Euler's RTX 4000 Ada GPU has far fewer double-precision units, so the arithmetic itself is much slower as well.
-  \item[e)] HW06 (naive, one thread per element, everything read from global memory): best time at $n = 2^{14}$ was $22481$ ms with 1024 threads per block. HW07 tiled with \texttt{float}: $7967$ ms, about $2.8\times$ faster. In the naive kernel every thread reads a full row of $A$ and a full column of $B$ from global memory, so each element of $A$ and $B$ is read $n$ times from the slowest memory. In the tiled kernel each tile is read from global memory once per block and then reused 32 times from shared memory, which is about $20\times$ faster to access, so the GPU spends far less time waiting on memory.
-  \item[f)] HW02 \texttt{mmul1} took $6325.61$ ms at $n = 1024$. Matrix multiplication grows as $n^{3}$, so at $n = 2^{14}$ it would take about $4096\times$ longer, roughly $2.6 \times 10^{7}$ ms or 7 hours, which goes well beyond 10 minutes. The GPU takes about $8$ s. The GPU is faster because it computes thousands of elements of $C$ at the same time, one per thread, while the CPU computes one element after another; on top of that, \texttt{mmul1} walks $B$ down its columns, which is a cache-unfriendly access order on the CPU.
+  \item[e)] HW06 (naive, \texttt{float}, one thread per element, everything read from global memory): best time at $n = 2^{14}$ was $22481$ ms with 1024 threads per block. HW07 tiled with \texttt{float}: $7967$ ms, about $2.8\times$ faster. In the naive kernel every thread reads a full row of $A$ and a full column of $B$ from global memory, so each element of $A$ and $B$ is read $n$ times from global memory, which is why it is slow. In the tiled kernel each tile is read from global memory once per block and then used by every thread in the block from shared memory, so each loaded value is reused \texttt{block\_dim} $= 32$ times; shared memory is about $20\times$ faster to access, so the GPU spends far less time waiting on memory.
+  \item[f)] HW02 \texttt{mmul1} was not run at $n = 2^{14}$ because it goes beyond 10 minutes: it took $6325.61$ ms at $n = 1024$, and since matrix multiplication grows as $n^{3}$, $n = 2^{14}$ would take about $4096\times$ longer, roughly $2.6 \times 10^{7}$ ms, or about 7 hours. The tiled GPU version takes about $8$ s at the same size. The GPU wins because it computes thousands of elements of $C$ at once, one per thread, while the CPU computes them one after another. \texttt{mmul1} is also slowed further by walking $B$ down its columns, which is a cache-unfriendly order on the CPU.
 \end{enumerate}
 
 \newpage
@@ -47,8 +47,8 @@
   \end{center}
   \begin{itemize}
     \item \textbf{Small $N$:} the time is flat at about $0.01$ ms up to $N \approx 2^{18}$, since the fixed cost of launching the kernels hides the small amount of work.
-    \item \textbf{Large $N$:} the time doubles each time $N$ doubles, because every element is read once and the total work is proportional to $N$.
-    \item \textbf{1024 vs.\ 256 threads per block:} 256 is faster ($16.2$ vs.\ $27.0$ ms at $N = 2^{30}$). On Euler's RTX 4000 Ada GPU an SM holds at most 1536 threads, so only one 1024-thread block fits on an SM (a third stays empty), while six 256-thread blocks fill it. Also, in the folding step most threads of a block sit idle at each \texttt{\_\_syncthreads()}; with 1024-thread blocks there are more of these idle threads and more folding rounds per block.
+    \item \textbf{Large $N$:} the time grows linearly with $N$, because every element is read once and the total work is proportional to $N$.
+    \item \textbf{1024 vs.\ 256 threads per block:} 256 is faster ($16.2$ vs.\ $27.0$ ms at $N = 2^{30}$). On Euler's RTX 4000 Ada GPU an SM holds at most 1536 threads, so only one 1024-thread block fits on an SM (a third stays empty), while six 256-thread blocks fill it. When the single 1024-thread block waits at \texttt{\_\_syncthreads()}, the whole SM waits, but with 256-thread blocks the other blocks on the SM keep working, hence 256 threads per block is faster.
   \end{itemize}
 \end{enumerate}
 
