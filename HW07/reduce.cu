@@ -20,12 +20,16 @@ __global__ void reduce_kernel(float *g_idata, float *g_odata, unsigned int n){
     shared_mem[tid] = v;
     __syncthreads();
 
-    // tree: fold the top half onto the bottom half until one value remains
-    for (unsigned int s = blockDim.x / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            shared_mem[tid] += shared_mem[tid + s];
+    // tree: fold the top half onto the bottom half until one value remains.
+    // s = how many values are still live; half is rounded up so that an odd
+    // leftover survives to the next round (works for any blockDim, not only 2^k)
+    for (unsigned int s = blockDim.x; s > 1; ) {
+        unsigned int half = (s + 1) / 2;
+        if (tid < s / 2) {
+            shared_mem[tid] += shared_mem[tid + half];
         }
         __syncthreads();
+        s = half;
     }
 
     // one result per block

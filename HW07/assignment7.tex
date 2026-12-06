@@ -40,7 +40,7 @@
 \noindent\textbf{Task 2.}\\
 
 \begin{enumerate}
-  \item[a)] \texttt{reduce.cu} and \texttt{task2.cu} present in \texttt{HW07} folder. The kernel is Reduction \#4 from class: each thread loads two elements and adds them while loading, so a block covers $2 \times$ \texttt{threads\_per\_block} elements, then the block folds its shared-memory array in half repeatedly until one value remains. \texttt{reduce} calls the kernel repeatedly, swapping the input and output arrays each pass, until a single value is left in \texttt{(*input)[0]}. Sample output on Euler (\texttt{./task2 1073741824 1024}): \texttt{10527.837891}, \texttt{26.951679}.
+  \item[a)] \texttt{reduce.cu} and \texttt{task2.cu} present in \texttt{HW07} folder. The kernel is Reduction \#4 from class: each thread loads two elements and adds them while loading, so a block covers $2 \times$ \texttt{threads\_per\_block} elements, then the block folds its shared-memory array in half repeatedly until one value remains. \texttt{reduce} calls the kernel repeatedly, swapping the input and output arrays each pass, until a single value is left in \texttt{(*input)[0]}. Sample output on Euler (\texttt{./task2 1000001 300}): \texttt{-19.549095}, \texttt{0.030720}.
   \item[b)] Time taken by \texttt{reduce} versus $N = 2^{10}, \dots, 2^{30}$ with 1024 and 256 threads per block (\texttt{task2.pdf}):
   \begin{center}
     \includegraphics[width=0.7\textwidth]{task2.pdf}
@@ -48,7 +48,7 @@
   \begin{itemize}
     \item \textbf{Small $N$:} the time is flat at about $0.01$ ms up to $N \approx 2^{18}$, since the fixed cost of launching the kernels hides the small amount of work.
     \item \textbf{Large $N$:} the time grows linearly with $N$, because every element is read once and the total work is proportional to $N$.
-    \item \textbf{1024 vs.\ 256 threads per block:} 256 is faster ($16.2$ vs.\ $27.0$ ms at $N = 2^{30}$). On Euler's RTX 4000 Ada GPU an SM holds at most 1536 threads, so only one 1024-thread block fits on an SM (a third stays empty), while six 256-thread blocks fill it. When the single 1024-thread block waits at \texttt{\_\_syncthreads()}, the whole SM waits, but with 256-thread blocks the other blocks on the SM keep working, hence 256 threads per block is faster.
+    \item \textbf{1024 vs.\ 256 threads per block:} 256 is faster ($12.9$ vs.\ $21.2$ ms at $N = 2^{30}$). On Euler's RTX 4000 Ada GPU an SM holds at most 1536 threads, so only one 1024-thread block fits on an SM (a third stays empty), while six 256-thread blocks fill it. When the single 1024-thread block waits at \texttt{\_\_syncthreads()}, the whole SM waits, but with 256-thread blocks the other blocks on the SM keep working, hence 256 threads per block is faster.
   \end{itemize}
 \end{enumerate}
 
