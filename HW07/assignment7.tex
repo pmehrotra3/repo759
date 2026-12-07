@@ -26,14 +26,14 @@
   \begin{center}
   \begin{tabular}{c|ccc}
     \texttt{block\_dim} & int (ms) & float (ms) & double (ms) \\ \hline
-    8  & 17765 & 18045 & 31707 \\
-    16 & 8911  & 9238  & 25361 \\
-    32 & 7990  & 8057  & 22621 \\
+    8  & 18013 & 18102 & 31539 \\
+    16 & 9000  & 9285  & 25376 \\
+    32 & 7992  & 8058  & 22604 \\
   \end{tabular}
   \end{center}
   A bigger tile reuses each value loaded from global memory 32 times instead of 8, so far fewer slow global loads.\ Also, with a bigger tile there are fewer tile rounds, so fewer \texttt{\_\_syncthreads()}.
   \item[d)] Yes. \texttt{int} and \texttt{float} take about the same time ($8.0$ s and $8.1$ s), while \texttt{double} is $2.8\times$ slower ($22.6$ s). \texttt{int} and \texttt{float} are both 4 bytes, so they load and store the same amount of data, and the GPU has plenty of full-speed units for both. \texttt{double} is 8 bytes, so every global load and every shared-memory tile moves twice as many bytes. On top of that, the RTX 4000 Ada is a graphics GPU with very few double-precision units, so each multiply-add in \texttt{double} also takes longer.
-  \item[e)] HW06 (naive, \texttt{float}, one thread per element, everything read from global memory) took $22481$ ms at $n = 2^{14}$ with 1024 threads per block, its best time. HW07 tiled with \texttt{float} took $8055$ ms, about $2.8\times$ faster. In the naive kernel, every thread reads a full row of $A$ and a full column of $B$ from global memory, so each element of $A$ and $B$ is read $n$ times from global memory, which is why it is slow. In the tiled kernel, each tile is read from global memory only once per block, and every thread in the block then uses it from shared memory. So each loaded value is reused \texttt{block\_dim} $= 32$ times from shared memory, which is about $20\times$ faster to access than global memory. \uline{So the GPU spends far less time waiting on memory, and hence performs better.}
+  \item[e)] HW06 (naive, \texttt{float}, one thread per element, everything read from global memory) took $22481$ ms at $n = 2^{14}$ with 1024 threads per block, its best time. HW07 tiled with \texttt{float} took $8030$ ms, about $2.8\times$ faster. In the naive kernel, every thread reads a full row of $A$ and a full column of $B$ from global memory, so each element of $A$ and $B$ is read $n$ times from global memory, which is why it is slow. In the tiled kernel, each tile is read from global memory only once per block, and every thread in the block then uses it from shared memory. So each loaded value is reused \texttt{block\_dim} $= 32$ times from shared memory, which is about $20\times$ faster to access than global memory. \uline{So the GPU spends far less time waiting on memory, and hence performs better.}
   \item[f)] HW02 \texttt{mmul1} was not run at $n = 2^{14}$ because it goes beyond 10 minutes: it took $6325.61$ ms at $n = 1024$, and since matrix multiplication grows as $n^{3}$, $n = 2^{14}$ would take about $4096\times$ longer, roughly $2.6 \times 10^{7}$ ms, or about 7 hours. The tiled GPU version with \texttt{double} (\texttt{matmul\_3}, the same type as \texttt{mmul1}) takes $22.6$ s at the same size, over $1000\times$ faster. The GPU wins because it computes thousands of elements of $C$ at once, one per thread, while the CPU computes them one after another. \texttt{mmul1} is also slowed further by walking $B$ down its columns, which is a cache-unfriendly order on the CPU.
 \end{enumerate}
 
